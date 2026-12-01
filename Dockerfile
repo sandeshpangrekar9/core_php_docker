@@ -1,6 +1,7 @@
+# Start with PHP 8.4 and the command-line tools needed to run the app.
 FROM php:8.4-cli
 
-# Install system dependencies and PHP extensions
+# Update the package list and install tools plus PHP database and ZIP support.
 RUN apt-get update && apt-get install -y \
     git \
     unzip \
@@ -11,23 +12,20 @@ RUN apt-get update && apt-get install -y \
         zip \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Composer
-# COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+# Copy Composer from its official image so PHP dependencies can be installed.
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
-# Set working directory
+# Make /app the default folder for commands inside the container.
 WORKDIR /app
 
-# Copy application files
+# Copy this project folder into the image.
 COPY . .
 
-# Install dependencies if composer.json exists
-RUN if [ -f composer.json ]; then composer install; fi
+# Install Composer packages only when a composer.json file is present.
+RUN if [ -f composer.json ]; then composer install --no-interaction --prefer-dist; fi
 
-# Expose application port
-# EXPOSE 8000 is the container port, not the host port.
-# It tells that your application inside the Docker container is intended to listen on port 8000.
+# Document that the application listens on port 8000 inside the container.
 EXPOSE 8000
 
-# Start PHP's built-in development server
+# Start PHP's built-in web server for local development.
 CMD ["php", "-S", "0.0.0.0:8000", "-t", "."]

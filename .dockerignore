@@ -1,0 +1,8 @@
+env
+.env
+.env.*
+!.env.example
+.git
+.github
+vendor
+.mysql_data

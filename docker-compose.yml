@@ -1,51 +1,88 @@
+# Docker Compose reads values such as ${PHP_HOST_PORT} from the .env file.
 services:
   php:
-    build: .
+    # Build the PHP image using the Dockerfile in this project folder.
+    build:
+      context: .
+      dockerfile: Dockerfile
+
     container_name: php_container
-    #working_dir: /app # This can be removed from docker-compose.yml if you are using the default working directory in your Dockerfile. The working directory is where the commands will be executed inside the container. If you have set a different working directory in your Dockerfile, you can remove this line from docker-compose.yml to avoid redundancy.
+
+    # Keep the project files in sync so PHP code changes appear without rebuilding.
     volumes:
       - .:/app
+
+    # Make database settings available to PHP inside this container.
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: ${MYSQL_DATABASE}
+      DB_USER: ${MYSQL_USER}
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+
+    # HOST_PORT:CONTAINER_PORT - the PHP app uses port 8000 in the container.
     ports:
-      - 8000:8000 # HOST_PORT:CONTAINER_PORT
+      - "${PHP_HOST_PORT:-8000}:8000"
+
     networks:
       - app-network
+
+    # Start MySQL before starting this PHP service.
     depends_on:
       - mysql
-  
+
   mysql:
+    # Use the official MySQL image from Docker Hub.
     image: mysql:8.0
     container_name: mysql_container
+
+    # Restart the database automatically unless it is intentionally stopped.
     restart: always
+
+    # These variables create the database and users when MySQL starts for the first time.
     environment:
-      - MYSQL_ROOT_PASSWORD=root
-      - MYSQL_DATABASE=test_db
-      - MYSQL_USER=sandesh_mysql
-      - MYSQL_PASSWORD=Sandesh@123
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+
     ports:
-      - 3306:3306
+      - "${MYSQL_HOST_PORT:-3306}:3306"
+
+    # mysql_data keeps database records after containers are removed.
     volumes:
-      - mysql_data:/var/lib/mysql # This is a named volume that will persist the MySQL data even if the container is removed. The data will be stored in a Docker-managed volume named 'mysql_data'.
-      #- .mysql_data:/var/lib/mysql # This is a bind mount that maps the host directory '.mysql_data' to the container's '/var/lib/mysql' directory. This means that the MySQL data will be stored in the '.mysql_data' directory on your host machine, allowing you to easily access and manage the database files directly from your host.
+      - mysql_data:/var/lib/mysql
+
     networks:
       - app-network
 
   phpmyadmin:
+    # Run a browser-based MySQL administration tool.
     image: phpmyadmin/phpmyadmin
     container_name: phpmyadmin_container
     restart: always
+
+    environment:
+      # Allow phpMyAdmin to accept a server name entered on the login screen.
+      PMA_ARBITRARY: 1
+      # The MySQL server is this Compose service, named mysql.
+      PMA_HOST: mysql
+
+    # Send host port 8080 to port 80 inside the phpMyAdmin container.
+    ports:
+      - "${PHPMYADMIN_HOST_PORT:-8080}:80"
+
     networks:
       - app-network
-    environment:
-      - PMA_ARBITRARY=1 # This tells phpMyAdmin to allow you to enter a MySQL server hostname manually on the login screen, instead of connecting only to a predefined server.
-      - PMA_HOST=mysql # This sets the default MySQL server hostname to connect to. In this case, it points to the 'mysql' service defined in this docker-compose file.
-    ports:
-      - 8080:80
+
     depends_on:
       - mysql
 
+# A named volume preserves MySQL data between container restarts and removals.
 volumes:
   mysql_data:
 
+# The bridge network lets containers find each other by service name.
 networks:
   app-network:
     driver: bridge
