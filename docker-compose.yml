@@ -1,0 +1,51 @@
+services:
+  php:
+    build: .
+    container_name: php_container
+    #working_dir: /app # This can be removed from docker-compose.yml if you are using the default working directory in your Dockerfile. The working directory is where the commands will be executed inside the container. If you have set a different working directory in your Dockerfile, you can remove this line from docker-compose.yml to avoid redundancy.
+    volumes:
+      - .:/app
+    ports:
+      - 8000:8000 # HOST_PORT:CONTAINER_PORT
+    networks:
+      - app-network
+    depends_on:
+      - mysql
+  
+  mysql:
+    image: mysql:8.0
+    container_name: mysql_container
+    restart: always
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+      - MYSQL_DATABASE=test_db
+      - MYSQL_USER=sandesh_mysql
+      - MYSQL_PASSWORD=Sandesh@123
+    ports:
+      - 3306:3306
+    volumes:
+      - mysql_data:/var/lib/mysql # This is a named volume that will persist the MySQL data even if the container is removed. The data will be stored in a Docker-managed volume named 'mysql_data'.
+      #- .mysql_data:/var/lib/mysql # This is a bind mount that maps the host directory '.mysql_data' to the container's '/var/lib/mysql' directory. This means that the MySQL data will be stored in the '.mysql_data' directory on your host machine, allowing you to easily access and manage the database files directly from your host.
+    networks:
+      - app-network
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: phpmyadmin_container
+    restart: always
+    networks:
+      - app-network
+    environment:
+      - PMA_ARBITRARY=1 # This tells phpMyAdmin to allow you to enter a MySQL server hostname manually on the login screen, instead of connecting only to a predefined server.
+      - PMA_HOST=mysql # This sets the default MySQL server hostname to connect to. In this case, it points to the 'mysql' service defined in this docker-compose file.
+    ports:
+      - 8080:80
+    depends_on:
+      - mysql
+
+volumes:
+  mysql_data:
+
+networks:
+  app-network:
+    driver: bridge
